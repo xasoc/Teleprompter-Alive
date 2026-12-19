@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teleprompter</title>
+<meta name="claude:search" content="A simple teleprompter that works on iPad, phone and laptop. Paste a script, choose font, size, colors, margins, alignment, countdown and scroll speed, then play. Mirror or flip the text for glass rigs. Works with a Bluetooth joystick remote, gamepad, keyboard or touch. Similar to a free teleprompter app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f4f4f2;--fg:#1a1a1a;--card:#fff;--line:#d6d6d2;--ac:#0a6cff;--acfg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);-webkit-text-size-adjust:100%}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181c;--fg:#ececec;--card:#22252b;--line:#3a3e46;--ac:#4d9bff;--acfg:#06101f}}
+:root[data-theme="dark"]{--bg:#16181c;--fg:#ececec;--card:#22252b;--line:#3a3e46;--ac:#4d9bff;--acfg:#06101f}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+#setup{max-width:760px;margin:0 auto;padding:20px 18px 40px;overflow-y:auto;height:100%}
+h1{font-size:26px;margin:4px 0 14px}
+textarea{width:100%;height:30vh;min-height:150px;padding:12px;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px;margin:18px 0}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+label{display:block;font-weight:600;font-size:15px}
+label span{font-weight:400;opacity:.7;margin-left:6px}
+input[type=range],select{width:100%;margin-top:6px}
+select{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+input[type=color]{width:100%;height:44px;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:3px}
+.chk{display:flex;align-items:center;gap:10px;font-weight:500}
+.chk input{width:24px;height:24px}
+button{font:inherit;font-weight:600;padding:12px 20px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button.main{background:var(--ac);color:var(--acfg);border-color:var(--ac);font-size:20px;padding:14px 30px}
+#preview{margin:6px 0 0;padding:12px;border-radius:8px;border:1px solid var(--line);text-align:center;overflow:hidden;white-space:nowrap}
+.hint{font-size:14px;opacity:.75;margin-top:16px}
+#ctl{font-size:14px;margin:8px 0 0}
+#stage{display:none;position:fixed;inset:0;overflow:hidden}
+#rig{position:absolute;inset:0}
+#view{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#view::-webkit-scrollbar{display:none}
+#txt{white-space:pre-wrap;word-wrap:break-word;padding-top:45vh;padding-bottom:70vh}
+#guide{position:absolute;left:0;right:0;top:45vh;height:0;border-top:2px solid rgba(255,80,80,.55);pointer-events:none}
+#prog{position:absolute;left:0;top:0;height:4px;width:0;background:#4d9bff;z-index:3}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:rgba(20,20,20,.9);transition:opacity .2s;z-index:3}
+#bar.off{opacity:0;pointer-events:none}
+#bar button{background:#2b2b2b;color:#fff;border-color:#555;padding:10px 13px;font-size:16px}
+#bar button.main{background:#4d9bff;color:#06101f;border-color:#4d9bff;min-width:96px}
+#spd{color:#fff;min-width:84px;text-align:center;font-weight:600;font-size:16px}
+#toast{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:rgba(20,20,20,.88);color:#fff;padding:8px 16px;border-radius:20px;font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:4}
+#cdn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30vmin;font-weight:700;color:#ff5a5a;pointer-events:none;z-index:4;text-shadow:0 0 20px rgba(0,0,0,.6)}
+</style>
+</head>
+<body>
+
+<div id="setup">
+  <h1>Teleprompter</h1>
+  <label for="script">Your script<span>Paste or type it here</span></label>
+  <textarea id="script" placeholder="Paste your script here…"></textarea>
+
+  <div class="grid">
+    <div><label>Text size<span id="v_size"></span></label><input type="range" id="size" min="20" max="200" step="2"></div>
+    <div><label>Scroll speed<span id="v_speed"></span></label><input type="range" id="speed" min="1" max="50" step="1"></div>
+    <div><label>Side margins<span id="v_margin"></span></label><input type="range" id="margin" min="0" max="40" step="1"></div>
+    <div><label>Line spacing<span id="v_lh"></span></label><input type="range" id="lh" min="1" max="2.2" step="0.1"></div>
+    <div><label>Font</label>
+      <select id="font">
+        <option value="system-ui,-apple-system,sans-serif">Clean</option>
+        <option value="Georgia,'Times New Roman',serif">Classic</option>
+        <option value="Verdana,Geneva,sans-serif">Easy to read</option>
+        <option value="'Arial Black',Impact,sans-serif">Bold</option>
+        <option value="'Courier New',Courier,monospace">Typewriter</option>
+      </select></div>
+    <div><label>Alignment</label>
+      <select id="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
+    <div><label>Background color</label><input type="color" id="bgc"></div>
+    <div><label>Text color</label><input type="color" id="fgc"></div>
+    <div><label>Countdown before start</label>
+      <select id="cd"><option value="0">Off</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></div>
+    <div><label>Remote jump per push<span id="v_lines"></span></label><input type="range" id="lines" min="1" max="6" step="1"></div>
+    <div><label>Voice language</label><select id="vlang"><option value="">Same as this device</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="pt-BR">Portuguese (Brazil)</option><option value="ar-SA">Arabic</option></select></div>
+  </div>
+
+  <div class="grid">
+    <label class="chk"><input type="checkbox" id="mirror"> Flip left to right (mirror)</label>
+    <label class="chk"><input type="checkbox" id="flipv"> Flip upside down</label>
+    <label class="chk"><input type="checkbox" id="guide_on"> Show red reading line</label>
+    <label class="chk"><input type="checkbox" id="swap"> Reverse joystick up and down</label>
+    <label class="chk"><input type="checkbox" id="voice"> Follow my voice (needs internet and microphone)</label>
+  </div>
+
+  <div id="preview">Preview: the quick brown fox</div>
+  <p id="ctl">Remote: not detected yet. Press a button on it once.</p>
+  <p id="last">Last button seen: none yet</p>
+  <p><button id="learn_play"></button></p>
+  <p><button id="learn_big"></button></p>
+  <p><button id="learn_small"></button></p>
+  <p><button class="main" id="go">Start</button></p>
+  <p class="hint">Remote or keyboard: up and down move the text, right is faster, left is slower, and the button or space bar plays and pauses. Also: Home goes to the top, + and − change text size, Esc goes back. On touch screens, tap to show or hide the buttons. Your script and settings are saved on this device only.</p>
+</div>
+
+<div id="stage">
+  <div id="prog"></div>
+  <div id="rig"><div id="view"><div id="txt"></div></div><div id="guide"></div></div>
+  <div id="toast"></div><div id="cdn"></div><div id="vst" style="position:absolute;left:8px;top:calc(44px + env(safe-area-inset-top,0px));font:13px system-ui,sans-serif;color:#fff;background:rgba(20,20,20,.75);padding:4px 8px;border-radius:8px;z-index:4;max-width:75%;display:none"></div>
+  <div id="bar">
+    <button id="back">Back</button>
+    <button id="top">Top</button>
+    <button id="smaller">A−</button>
+    <button id="bigger">A+</button>
+    <button id="slow">Slower</button>
+    <span id="spd"></span>
+    <button id="fast">Faster</button>
+    <button class="main" id="play">Play</button>
+    <button id="full">Full screen</button>
+  </div>
+</div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var ids=['size','speed','margin','lh','font','align','bgc','fgc','cd','lines','mirror','flipv','guide_on','swap','voice','vlang'];
+var def={size:70,speed:12,margin:8,lh:1.4,font:$('font').options[0].value,align:'left',bgc:'#000000',fgc:'#ffffff',cd:'0',lines:3,voice:false,vlang:'',playKey:'',padBtn:-1,bigKey:'',bigBtn:-1,smKey:'',smBtn:-1,mirror:false,flipv:false,guide_on:false,swap:false,script:''};
+var S=Object.assign({},def);
+try{Object.assign(S,JSON.parse(localStorage.getItem('tp1')||'{}'))}catch(e){}
+function save(){try{localStorage.setItem('tp1',JSON.stringify(S))}catch(e){}}
+function put(){ids.forEach(function(k){var el=$(k);if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k]});$('script').value=S.script;labels();prev()}
+function labels(){$('v_size').textContent=S.size;$('v_speed').textContent=S.speed;$('v_margin').textContent=S.margin+'%';$('v_lh').textContent=S.lh;$('v_lines').textContent=S.lines+(S.lines>1?' lines':' line')}
+function prev(){var p=$('preview');p.style.background=S.bgc;p.style.color=S.fgc;p.style.fontFamily=S.font;p.style.fontSize=Math.min(S.size,60)+'px';p.style.textAlign=S.align;p.style.transform='scale('+(S.mirror?-1:1)+','+(S.flipv?-1:1)+')'}
+ids.forEach(function(k){var el=$(k);el.addEventListener('input',function(){S[k]=el.type==='checkbox'?el.checked:(el.type==='range'?parseFloat(el.value):el.value);labels();prev();save()})});
+$('script').addEventListener('input',function(){S.script=$('script').value;save()});
+put();
+var TG={play:['playKey','padBtn','play/pause'],big:['bigKey','bigBtn','text bigger'],small:['smKey','smBtn','text smaller']};
+function learnTxt(){for(var t in TG){var d=TG[t],el=$('learn_'+t);el.textContent=S[d[0]]?d[2]+' button: key “'+S[d[0]]+'” (tap to change)':S[d[1]]>=0?d[2]+' button: remote button '+S[d[1]]+' (tap to change)':'Set my remote’s '+d[2]+' button'}}
+['play','big','small'].forEach(function(t){$('learn_'+t).onclick=function(){learning=t;$('learn_'+t).textContent='Now press that button on your remote…'}});
+learnTxt();
+
+var view=$('view'),txt=$('txt'),running=false,playing=false,pos=0,last=0,touching=false,counting=false,cdt=0,wl=null;
+function style(){
+  txt.style.fontSize=S.size+'px';txt.style.fontFamily=S.font;txt.style.textAlign=S.align;
+  txt.style.lineHeight=S.lh;txt.style.color=S.fgc;txt.style.paddingLeft=txt.style.paddingRight=S.margin+'%';
+  $('stage').style.background=S.bgc;view.style.background=S.bgc;
+  $('rig').style.transform='scale('+(S.mirror?-1:1)+','+(S.flipv?-1:1)+')';
+  $('guide').style.display=S.guide_on?'block':'none';
+  $('spd').textContent='Speed '+S.speed;
+}
+function toast(m){var t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.opacity=0},900)}
+function setPlay(p){playing=p;$('play').textContent=p?'Pause':'Play';toast(p?'Playing':'Paused');if(p)$('bar').classList.add('off')}
+function cancelCd(){counting=false;clearTimeout(cdt);$('cdn').textContent=''}
+function togglePlay(){
+  if(counting){cancelCd();toast('Cancelled');return}
+  if(playing){setPlay(false);return}
+  var c=parseInt(S.cd,10);
+  if(c>0&&pos<10){counting=true;$('bar').classList.add('off');var n=c;(function tick(){if(!counting)return;if(n===0){cancelCd();setPlay(true);return}$('cdn').textContent=n;n--;cdt=setTimeout(tick,1000)})()}
+  else setPlay(true)
+}
+function setSpeed(n){S.speed=Math.max(1,Math.min(50,n));$('speed').value=S.speed;labels();$('spd').textContent='Speed '+S.speed;save();toast('Speed '+S.speed)}
+function setSize(n){var h0=view.scrollHeight;S.size=Math.max(20,Math.min(200,n));$('size').value=S.size;labels();style();if(running&&h0>0)jump(pos*view.scrollHeight/h0);save();toast('Size '+S.size)}
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,vOn=false,words=[],offs=[],cur=0;
+function norm(w){return w.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')}
+function same(a,b){return a===b||(a.length>3&&b.length>3&&(a.indexOf(b)===0||b.indexOf(a)===0))}
+function prep(){words=[];offs=[];var s=txt.textContent,re=/\S+/g,m,n;while((m=re.exec(s))){n=norm(m[0]);if(n){words.push(n);offs.push(m.index)}}cur=0}
+function goTo(e){
+  var tn=txt.firstChild;if(!tn)return;var r=document.createRange();
+  try{r.setStart(tn,offs[e]);r.setEnd(tn,Math.min(tn.length,offs[e]+1))}catch(x){return}
+  var rc=r.getBoundingClientRect(),tr=txt.getBoundingClientRect();
+  var dy=S.flipv?(tr.bottom-rc.bottom):(rc.top-tr.top);
+  var max=view.scrollHeight-view.clientHeight,tg=Math.max(0,Math.min(max,dy-view.clientHeight*0.45));
+  pend=tg-pos
+}
+function heard(t){
+  if(!playing||!words.length)return;
+  var sp=t.split(/\s+/).map(norm).filter(Boolean),k=Math.min(5,sp.length);if(k<2)return;
+  var tail=sp.slice(-k),need=Math.max(2,Math.ceil(k*0.6));
+  function scan(lo,hi,nd){var be=-1,bs=0;for(var e=Math.max(lo,0);e<=Math.min(hi,words.length-1);e++){var s=0;for(var q=0;q<k;q++){var w=words[e-q];if(w!==undefined&&same(w,tail[k-1-q]))s++}if(s>bs||(s===bs&&bs>0&&Math.abs(e-cur)<Math.abs(be-cur))){bs=s;be=e}}return bs>=nd?be:-1}
+  var e=scan(cur-10,cur+150,need);if(e<0&&k>=3)e=scan(0,words.length-1,k);
+  if(e<0)return;cur=e;goTo(e)
+}
+function startVoice(){
+  if(!SR){vs('Voice: this browser has no voice recognition. Open the link in Safari.');toast('Voice not supported here. Using normal scrolling.');return}
+  vOn=true;rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=S.vlang||navigator.language||'en-US';
+  rec.onresult=function(e){var t='',i=Math.max(0,e.results.length-2);for(;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';vs('Heard: '+t.slice(-60));heard(t)};
+  rec.onstart=function(){vs('Voice: listening')};
+  rec.onerror=function(ev){vs('Voice error: '+ev.error);if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){vOn=false;toast('Microphone blocked. Allow it in Settings, or turn off voice.')}else if(ev.error==='network'){vOn=false;toast('Voice needs internet. Using normal scrolling.')}};
+  rec.onend=function(){if(vOn&&running)setTimeout(function(){try{rec.start()}catch(x){}},300)};
+  try{rec.start();toast('Listening. Press play to follow your voice.')}catch(x){}
+}
+function vs(m){var v=$('vst');v.style.display=m?'block':'none';v.textContent=m}
+function stopVoice(){vOn=false;vs('');try{if(rec)rec.stop()}catch(x){}rec=null}
+function jump(y){var max=view.scrollHeight-view.clientHeight;pos=Math.max(0,Math.min(max,y));view.scrollTop=pos}
+function wake(){try{if(navigator.wakeLock&&running)navigator.wakeLock.request('screen').then(function(l){wl=l}).catch(function(){})}catch(e){}}
+function back(){running=false;playing=false;cancelCd();stopVoice();for(var n in rep){clearTimeout(rep[n]);rep[n]=0}pend=0;try{if(wl)wl.release()}catch(e){}wl=null;try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}$('stage').style.display='none';$('setup').style.display='block'}
+
+$('go').onclick=function(){
+  txt.textContent=S.script.trim()||'Paste your script on the first screen, then press Start.';prep();
+  $('setup').style.display='none';$('stage').style.display='block';running=true;style();
+  pos=0;view.scrollTop=0;setPlay(false);$('bar').classList.remove('off');wake();if(S.voice)startVoice();
+  last=performance.now();requestAnimationFrame(loop)
+};
+document.addEventListener('visibilitychange',function(){if(!document.hidden)wake()});
+$('back').onclick=back;
+$('play').onclick=function(){togglePlay()};
+$('slow').onclick=function(){setSpeed(S.speed-1)};
+$('fast').onclick=function(){setSpeed(S.speed+1)};
+$('smaller').onclick=function(){setSize(S.size-4)};
+$('bigger').onclick=function(){setSize(S.size+4)};
+$('top').onclick=function(){jump(0);toast('Top')};
+if(document.documentElement.requestFullscreen){$('full').onclick=function(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(function(){})}}else{$('full').style.display='none'}
+document.addEventListener('click',function(e){if(e.target.tagName==='BUTTON')e.target.blur()});
+view.addEventListener('click',function(){$('bar').classList.toggle('off')});
+view.addEventListener('scroll',function(){if(Math.abs(view.scrollTop-pos)>2)pos=view.scrollTop});
+view.addEventListener('touchstart',function(){touching=true},{passive:true});
+['touchend','touchcancel'].forEach(function(n){view.addEventListener(n,function(){touching=false;pos=view.scrollTop},{passive:true})});
+
+var lastStep=0,prevBtn={},pend=0,learning=false,rep={};
+function dir(){return (S.swap?-1:1)*(S.flipv?-1:1)}
+function learnSet(k,isKey){var d=TG[learning];S[d[0]]=isKey?k:'';S[d[1]]=isKey?-1:k;learning=false;save();learnTxt()}
+function nudge(d){pend+=d*dir()*S.size*S.lh*S.lines}
+function hold(n,on,d){if(on){if(rep[n])return;nudge(d);rep[n]=setTimeout(function again(){nudge(d);rep[n]=setTimeout(again,160)},380)}else{clearTimeout(rep[n]);rep[n]=0}}
+function padPress(k){
+  $('last').textContent='Last button seen: remote button '+k;
+  if(learning){learnSet(k,false);return}
+  if(!running)return;
+  if(k===S.bigBtn){setSize(S.size+4);return}
+  if(k===S.smBtn){setSize(S.size-4);return}
+  if(S.padBtn>=0){if(k===S.padBtn)togglePlay()}else if(k<12||k>15)togglePlay()
+}
+function loop(t){
+  if(!running)return;
+  var dt=Math.min(0.1,(t-last)/1000)||0.016;last=t;
+  readPad(t);var move=0;
+  if(playing&&!touching&&!vOn)move+=S.speed*4;
+  if(Math.abs(pend)>0.5){var st=pend*Math.min(1,dt*10);pend-=st;move+=st/dt}else pend=0;
+  var max=view.scrollHeight-view.clientHeight;
+  if(move&&!touching){
+    pos=Math.max(0,Math.min(max,pos+move*dt));view.scrollTop=pos;if(pos<=0||pos>=max)pend=0;
+    if(playing&&pos>=max&&max>0){setPlay(false);toast('End of script')}
+  }
+  $('prog').style.width=(max>0?Math.min(100,view.scrollTop/max*100):0)+'%';
+  requestAnimationFrame(loop)
+}
+function readPad(t){
+  var v=0,pads=navigator.getGamepads?navigator.getGamepads():[];
+  for(var i=0;i<pads.length;i++){var g=pads[i];if(!g)continue;
+    var a=g.axes,ay=Math.abs(a[1]||0)>=Math.abs(a[3]||0)?(a[1]||0):a[3],ax=Math.abs(a[0]||0)>=Math.abs(a[2]||0)?(a[0]||0):a[2];
+    var b=g.buttons;
+    var up=ay<-0.5||(b[12]&&b[12].pressed),dn=ay>0.5||(b[13]&&b[13].pressed);
+    if(running){hold('pu'+i,!!up,1);hold('pd'+i,!!dn,-1)}
+    var h=ax||0;if(b[15]&&b[15].pressed)h=1;if(b[14]&&b[14].pressed)h=-1;
+    if(running&&Math.abs(h)>0.6&&t-lastStep>180){setSpeed(S.speed+(h>0?1:-1));lastStep=t}
+    for(var k=0;k<b.length;k++){
+      var p=b[k].pressed,key=i+'_'+k;
+      if(p&&!prevBtn[key])padPress(k);
+      prevBtn[key]=p}
+  }
+  return v
+}
+setInterval(function(){if(!running)readPad(performance.now())},60);
+window.addEventListener('gamepadconnected',function(e){$('ctl').textContent='Remote found: '+e.gamepad.id.slice(0,40)});
+window.addEventListener('gamepaddisconnected',function(){$('ctl').textContent='Remote disconnected.'});
+
+window.addEventListener('keydown',function(e){
+  var tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;
+  var k=e.key,used=true;
+  $('last').textContent='Last button seen: key “'+(k===' '?'Space':k)+'”';
+  if(learning){learnSet(k,true);e.preventDefault();return}
+  if(!running)return;
+  if(S.bigKey&&k===S.bigKey){setSize(S.size+4);e.preventDefault();return}
+  if(S.smKey&&k===S.smKey){setSize(S.size-4);e.preventDefault();return}
+  if(S.playKey&&k===S.playKey){if(!e.repeat)togglePlay();e.preventDefault();return}
+  if(k==='ArrowUp'){if(!e.repeat)hold('ku',true,1)}
+  else if(k==='ArrowDown'){if(!e.repeat)hold('kd',true,-1)}
+  else if(k==='ArrowRight')setSpeed(S.speed+1);
+  else if(k==='ArrowLeft')setSpeed(S.speed-1);
+  else if(k===' '||k==='Enter'||k==='MediaPlayPause'||k==='MediaPlay'||k==='MediaPause'||k==='b'||k==='.'||k==='F5'){if(!e.repeat)togglePlay()}
+  else if(k==='Home')jump(0);
+  else if(k==='PageDown')jump(pos+view.clientHeight*.8*dir());
+  else if(k==='PageUp')jump(pos-view.clientHeight*.8*dir());
+  else if(k==='+'||k==='=')setSize(S.size+4);
+  else if(k==='-')setSize(S.size-4);
+  else if(k==='Escape')back();
+  else used=false;
+  if(used)e.preventDefault()
+});
+window.addEventListener('keyup',function(e){if(e.key==='ArrowUp')hold('ku',false);if(e.key==='ArrowDown')hold('kd',false)});
+window.addEventListener('blur',function(){hold('ku',false);hold('kd',false)});
+})();
+</script>
+</body>
+</html>
